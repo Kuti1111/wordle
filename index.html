@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sınıf Wordle - Genişletilmiş Sürüm</title>
+    <style>
+        :root {
+            --bg-color: #121213;
+            --text-color: #ffffff;
+            --correct: #538d4e;
+            --present: #b59f3b;
+            --absent: #3a3a3c;
+            --key-bg: #818384;
+            --board-border: #3a3a3c;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        h1 { margin: 10px 0; font-size: 2.5rem; text-align: center; }
+
+        #menu-screen {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            width: 100%;
+            gap: 20px;
+        }
+
+        .menu-btn {
+            background-color: var(--key-bg);
+            color: white;
+            border: none;
+            padding: 20px 40px;
+            font-size: 1.8rem;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+            width: 300px;
+        }
+
+        .menu-btn:hover { filter: brightness(1.2); }
+        .btn-tr { background-color: #c8102e; }
+        .btn-en { background-color: #00205b; }
+        .btn-daily { background-color: var(--correct); }
+        .btn-unlimited { background-color: var(--present); }
+
+        .menu-section {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+        }
+
+        #game-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            padding: 10px;
+        }
+
+        #game-header {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        #game-header button {
+            background-color: transparent;
+            color: white;
+            border: 1px solid white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        #board {
+            display: grid;
+            grid-template-rows: repeat(6, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .tile {
+            width: 70px;
+            height: 70px;
+            border: 2px solid var(--board-border);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        #keyboard {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .key-row {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .key {
+            background-color: var(--key-bg);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            height: 65px;
+            min-width: 45px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0 10px;
+            flex: 1;
+        }
+        
+        .key.large { flex: 1.5; font-size: 1.1rem; }
+
+        #message {
+            position: absolute;
+            top: 20%;
+            background-color: white;
+            color: black;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menu-screen">
+        <h1>SINIF WORDLE</h1>
+        <div id="lang-select" class="menu-section" style="display: flex;">
+            <h2>Dil Seçimi / Select Language</h2>
+            <button class="menu-btn btn-tr" onclick="selectLang('tr')">TÜRKÇE</button>
+            <button class="menu-btn btn-en" onclick="selectLang('en')">ENGLISH</button>
+        </div>
+        <div id="mode-select" class="menu-section">
+            <h2 id="mode-title">Oyun Modu</h2>
+            <button class="menu-btn btn-daily" onclick="startGame('daily')">GÜNLÜK (Daily)</button>
+            <button class="menu-btn btn-unlimited" onclick="startGame('unlimited')">SINIRSIZ (Unlimited)</button>
+            <button class="menu-btn" style="margin-top:20px; font-size:1.2rem; padding:10px;" onclick="resetMenu()">Geri / Back</button>
+        </div>
+    </div>
+
+    <div id="game-screen">
+        <div id="game-header">
+            <button onclick="resetMenu()">Ana Menü</button>
+            <h2 id="game-info" style="margin: 0; font-size: 1.5rem;">TR - Günlük</h2>
+            <button id="next-btn" style="display:none;" onclick="startUnlimited()">Yeni Kelime</button>
+        </div>
+        <div id="board"></div>
+        <div id="keyboard"></div>
+    </div>
+
+    <div id="message"></div>
+
+    <script>
+        // Sıkıştırılmış kelime havuzları (Kodda yer kaplamaması için string olarak tutulup diziye çevriliyor)
+        const trString = "KALEM,KİTAP,TAHTA,SİLGİ,SEHPA,DOLAP,ÇANTA,BİLGİ,SEVGİ,SAYGI,GÜNEŞ,DÜNYA,HAVLU,CEVAP,SORUN,DOĞRU,SANAT,BİLİM,MÜZİK,HAYAT,TARİH,ROMAN,BEYİN,CESUR,ÇİÇEK,DENİZ,ELMAS,FİKİR,GURUR,HASAT,İKLİM,JOKER,KURAL,LİMAN,MASAL,NEHİR,ORMAN,PAMUK,SEBZE,ŞEHİR,TABLO,UZMAN,ÜCRET,VAPUR,YAZAR,ZAMAN,AKŞAM,BAHAR,BULUT,CÜMLE,ÇOCUK,DEMİR,EKMEK,FAYDA,HASTA,İNSAN,KAHVE,LİDER,MEYVE,NOKTA,ÖZLEM,KADIN,ERKEK,YARIN,BUGÜN,SABAH,HEDEF,ŞARKI,SÖZLÜ,SINAV,PROJE,KARNE";
+        const enString = "APPLE,BOARD,CHAIR,TABLE,SMART,WATER,EARTH,WORLD,HELLO,GREAT,THINK,LEARN,TEACH,MUSIC,PLANT,CLASS,PUPIL,STUDY,PAPER,BRAIN,LOGIC,MATHS,NOVEL,STORY,BRICK,CLOCK,DANCE,EAGLE,FRUIT,GLASS,HEART,IMAGE,JUICE,KNIFE,LEMON,MONEY,NIGHT,OCEAN,PIZZA,QUEEN,RIVER,SPACE,TRAIN,UNCLE,VOICE,WATCH,YOUTH,ZEBRA,ALIEN,BEACH,CANDY,DREAM,EIGHT,FIELD,GHOST,HORSE,ISLET,KINGS,LIGHT,MOUSE,NURSE,ONION,PARTY,QUIET,ROBOT,SHEEP,TIGER,URBAN,VIDEO,WHEEL,XENON,YACHT,ZESTY";
+
+        const wordsTR = trString.split(",");
+        const wordsEN = enString.split(",");
+
+        const layoutTR = [
+            ["E","R","T","Y","U","I","O","P","Ğ","Ü"],
+            ["A","S","D","F","G","H","J","K","L","Ş","İ"],
+            ["ENTER","Z","C","V","B","N","M","Ö","Ç","DEL"]
+        ];
+
+        const layoutEN = [
+            ["Q","W","E","R","T","Y","U","I","O","P"],
+            ["A","S","D","F","G","H","J","K","L"],
+            ["ENTER","Z","X","C","V","B","N","M","DEL"]
+        ];
+
+        let currentLang = 'tr';
+        let currentMode = 'daily';
+        let targetWord = "";
+        let currentRow = 0;
+        let currentCol = 0;
+        let grid = [];
+        let gameOver = false;
+
+        function selectLang(lang) {
+            currentLang = lang;
+            document.getElementById('lang-select').style.display = 'none';
+            document.getElementById('mode-select').style.display = 'flex';
+            document.getElementById('mode-title').innerText = lang === 'tr' ? 'Oyun Modu' : 'Game Mode';
+        }
+
+        function resetMenu() {
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('mode-select').style.display = 'none';
+            document.getElementById('lang-select').style.display = 'flex';
+            document.getElementById('menu-screen').style.display = 'flex';
+        }
+
+        function startGame(mode) {
+            currentMode = mode;
+            document.getElementById('menu-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'flex';
+            document.getElementById('next-btn').style.display = 'none';
+            
+            let infoText = (currentLang === 'tr' ? 'TÜRKÇE' : 'ENGLISH') + " - ";
+            infoText += (mode === 'daily') ? (currentLang === 'tr' ? 'Günlük' : 'Daily') : (currentLang === 'tr' ? 'Sınırsız' : 'Unlimited');
+            document.getElementById('game-info').innerText = infoText;
+
+            initBoard();
+            
+            if(mode === 'daily') {
+                startDaily();
+            } else {
+                startUnlimited();
+            }
+        }
+
+        function startDaily() {
+            let wordList = currentLang === 'tr' ? wordsTR : wordsEN;
+            const epoch = new Date("2024-01-01").valueOf();
+            const today = Date.now();
+            const days = Math.floor((today - epoch) / 86400000);
+            targetWord = wordList[days % wordList.length];
+        }
+
+        function startUnlimited() {
+            let wordList = currentLang === 'tr' ? wordsTR : wordsEN;
+            targetWord = wordList[Math.floor(Math.random() * wordList.length)];
+            document.getElementById('next-btn').style.display = 'none';
+            initBoard();
+        }
+
+        function initBoard() {
+            currentRow = 0;
+            currentCol = 0;
+            gameOver = false;
+            grid = Array.from({length: 6}, () => Array(5).fill(""));
+
+            const board = document.getElementById('board');
+            board.innerHTML = "";
+            for (let r = 0; r < 6; r++) {
+                let row = document.createElement('div');
+                row.className = 'row';
+                for (let c = 0; c < 5; c++) {
+                    let tile = document.createElement('div');
+                    tile.className = 'tile';
+                    tile.id = `tile-${r}-${c}`;
+                    row.appendChild(tile);
+                }
+                board.appendChild(row);
+            }
+            drawKeyboard();
+        }
+
+        function drawKeyboard() {
+            const kbContainer = document.getElementById('keyboard');
+            kbContainer.innerHTML = "";
+            const layout = currentLang === 'tr' ? layoutTR : layoutEN;
+
+            layout.forEach(row => {
+                let rowDiv = document.createElement('div');
+                rowDiv.className = 'key-row';
+                row.forEach(key => {
+                    let keyBtn = document.createElement('button');
+                    keyBtn.className = 'key';
+                    if(key === 'ENTER' || key === 'DEL') keyBtn.classList.add('large');
+                    keyBtn.id = `key-${key}`;
+                    keyBtn.innerText = key === 'DEL' ? '⌫' : key;
+                    keyBtn.onclick = () => handleKeyClick(key);
+                    rowDiv.appendChild(keyBtn);
+                });
+                kbContainer.appendChild(rowDiv);
+            });
+        }
+
+        function handleKeyClick(key) {
+            if (gameOver) return;
+
+            if (key === 'DEL') {
+                if (currentCol > 0) {
+                    currentCol--;
+                    grid[currentRow][currentCol] = "";
+                    updateTile(currentRow, currentCol, "");
+                }
+                return;
+            }
+
+            if (key === 'ENTER') {
+                if (currentCol === 5) {
+                    checkWord();
+                } else {
+                    showMessage(currentLang === 'tr' ? "Yetersiz harf!" : "Not enough letters!");
+                }
+                return;
+            }
+
+            if (currentCol < 5) {
+                grid[currentRow][currentCol] = key;
+                updateTile(currentRow, currentCol, key);
+                currentCol++;
+            }
+        }
+
+        function updateTile(r, c, letter) {
+            const tile = document.getElementById(`tile-${r}-${c}`);
+            tile.innerText = letter;
+        }
+
+        function checkWord() {
+            let guess = grid[currentRow].join("");
+            let targetArr = targetWord.split("");
+            let guessArr = guess.split("");
+            let colors = Array(5).fill("var(--absent)");
+
+            for (let i = 0; i < 5; i++) {
+                if (guessArr[i] === targetArr[i]) {
+                    colors[i] = "var(--correct)";
+                    targetArr[i] = null;
+                }
+            }
+
+            for (let i = 0; i < 5; i++) {
+                if (colors[i] === "var(--correct)") continue;
+                let index = targetArr.indexOf(guessArr[i]);
+                if (index !== -1) {
+                    colors[i] = "var(--present)";
+                    targetArr[index] = null;
+                }
+            }
+
+            for (let i = 0; i < 5; i++) {
+                let tile = document.getElementById(`tile-${currentRow}-${i}`);
+                tile.style.backgroundColor = colors[i];
+                tile.style.color = "white";
+                tile.style.border = "none";
+
+                let keyBtn = document.getElementById(`key-${guessArr[i]}`);
+                if(keyBtn && keyBtn.style.backgroundColor !== "var(--correct)") {
+                    keyBtn.style.backgroundColor = colors[i];
+                }
+            }
+
+            if (guess === targetWord) {
+                showMessage(currentLang === 'tr' ? "TEBRİKLER!" : "EXCELLENT!");
+                endGame();
+                return;
+            }
+
+            currentRow++;
+            currentCol = 0;
+
+            if (currentRow === 6) {
+                showMessage(targetWord);
+                endGame();
+            }
+        }
+
+        function endGame() {
+            gameOver = true;
+            if (currentMode === 'unlimited') {
+                document.getElementById('next-btn').style.display = 'block';
+                if(currentLang === 'tr') {
+                    document.getElementById('next-btn').innerText = "Yeni Kelime";
+                } else {
+                    document.getElementById('next-btn').innerText = "Next Word";
+                }
+            }
+        }
+
+        function showMessage(msg) {
+            const msgBox = document.getElementById('message');
+            msgBox.innerText = msg;
+            msgBox.style.opacity = 1;
+            setTimeout(() => { msgBox.style.opacity = 0; }, 2000);
+        }
+    </script>
+</body>
+</html>
